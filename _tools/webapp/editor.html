@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Club Editor</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #222; }
+
+  #app { display: grid; grid-template-columns: 220px 1fr 1fr; grid-template-rows: 48px 1fr; height: 100vh; }
+  header { grid-column: 1 / 4; display: flex; align-items: center; padding: 0 14px; background: #2a7d2f; color: #fff; gap: 12px; }
+  header h1 { font-size: 15pt; margin: 0; font-weight: 600; }
+  header .status { margin-left: auto; font-size: 11pt; opacity: 0.85; }
+  header button { font: inherit; font-size: 11pt; background: #fff; color: #2a7d2f; border: 0; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+  header button:hover { background: #f0f0f0; }
+  header button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  aside { background: #fafafa; border-right: 1px solid #ddd; overflow-y: auto; padding: 8px; }
+  aside h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: 0.5px; color: #666; margin: 8px 4px; }
+  .lesson-item { padding: 8px 10px; border-radius: 4px; cursor: pointer; font-size: 11pt; display: block; color: #222; text-decoration: none; }
+  .lesson-item:hover { background: #eee; }
+  .lesson-item.active { background: #2a7d2f; color: #fff; }
+  .lesson-item .meta { display: block; font-size: 9pt; opacity: 0.7; margin-top: 2px; }
+  .lesson-item.active .meta { color: #d4eed5; }
+  .new-button { width: 100%; padding: 8px; border: 1px dashed #aaa; background: transparent; border-radius: 4px; cursor: pointer; color: #555; font: inherit; font-size: 11pt; margin-top: 8px; }
+  .new-button:hover { background: #eee; }
+
+  .editor-pane { display: flex; flex-direction: column; border-right: 1px solid #ddd; min-width: 0; }
+  .editor-toolbar { display: flex; gap: 6px; padding: 6px; background: #f0f0f0; border-bottom: 1px solid #ddd; align-items: center; font-size: 10pt; color: #555; }
+  textarea#editor { flex: 1; width: 100%; border: 0; padding: 12px 16px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11pt; line-height: 1.5; resize: none; outline: none; }
+
+  .preview-pane { display: flex; flex-direction: column; min-width: 0; }
+  .preview-toolbar { display: flex; gap: 4px; padding: 6px; background: #f0f0f0; border-bottom: 1px solid #ddd; align-items: center; font-size: 10pt; color: #555; }
+  .preview-toolbar button { font: inherit; font-size: 10pt; padding: 4px 10px; background: #fff; border: 1px solid #bbb; border-radius: 4px; cursor: pointer; }
+  .preview-toolbar button.active { background: #2a7d2f; color: #fff; border-color: #2a7d2f; }
+  iframe#preview { flex: 1; border: 0; background: #fff; }
+  .pdf-links { padding: 6px 12px; background: #fff8e1; border-bottom: 1px solid #ffd54f; font-size: 10pt; display: flex; gap: 12px; align-items: center; }
+  .pdf-links a { color: #b26a00; text-decoration: none; font-weight: 600; }
+  .pdf-links a:hover { text-decoration: underline; }
+  .pdf-links.error { background: #ffebee; border-color: #e53935; color: #c62828; }
+  .hidden { display: none !important; }
+
+  .empty { padding: 40px; color: #888; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>📓 Code Club Editor</h1>
+    <span class="status" id="status">—</span>
+    <button id="build-btn" disabled>Build PDFs</button>
+  </header>
+
+  <aside>
+    <h2>Lessons</h2>
+    <div id="lesson-list"></div>
+    <button class="new-button" id="new-btn">+ New lesson</button>
+  </aside>
+
+  <div class="editor-pane">
+    <div class="editor-toolbar">
+      <span id="editor-slug">no lesson loaded</span>
+      <span style="margin-left:auto">⌘S to save</span>
+    </div>
+    <textarea id="editor" spellcheck="false" disabled placeholder="Select a lesson on the left, or create a new one."></textarea>
+  </div>
+
+  <div class="preview-pane">
+    <div class="preview-toolbar">
+      <button id="tab-leader" class="active">Leader</button>
+      <button id="tab-handout">Handout</button>
+      <span style="margin-left:auto" id="preview-status">—</span>
+    </div>
+    <div id="pdf-links" class="pdf-links hidden"></div>
+    <iframe id="preview" srcdoc="<html><body style='font-family:sans-serif;color:#888;padding:40px;text-align:center'>Preview appears here</body></html>"></iframe>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const lessonList = $("lesson-list");
+const editor = $("editor");
+const editorSlug = $("editor-slug");
+const status = $("status");
+const previewStatus = $("preview-status");
+const preview = $("preview");
+const tabLeader = $("tab-leader");
+const tabHandout = $("tab-handout");
+const buildBtn = $("build-btn");
+const newBtn = $("new-btn");
+const pdfLinks = $("pdf-links");
+
+let currentSlug = null;
+let currentVariant = "leader";
+let saveTimer = null;
+let previewTimer = null;
+let dirty = false;
+
+async function api(method, url, body) {
+  const opts = { method, headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(url, opts);
+  if (!r.ok) {
+    const text = await r.text();
+    throw new Error(`${r.status}: ${text}`);
+  }
+  const ct = r.headers.get("content-type") || "";
+  return ct.includes("application/json") ? r.json() : r.text();
+}
+
+async function loadLessons(selectSlug) {
+  const lessons = await api("GET", "/api/lessons");
+  lessonList.innerHTML = "";
+  for (const l of lessons) {
+    const a = document.createElement("a");
+    a.className = "lesson-item" + (l.slug === selectSlug ? " active" : "");
+    a.dataset.slug = l.slug;
+    a.innerHTML = `${l.title}<span class="meta">${l.audience || ""}${l.length ? " · " + l.length : ""}</span>`;
+    a.onclick = e => { e.preventDefault(); selectLesson(l.slug); };
+    lessonList.appendChild(a);
+  }
+  if (selectSlug && lessons.some(l => l.slug === selectSlug)) {
+    selectLesson(selectSlug);
+  } else if (lessons.length > 0 && !currentSlug) {
+    selectLesson(lessons[0].slug);
+  }
+}
+
+async function selectLesson(slug) {
+  if (dirty) await saveNow();
+  currentSlug = slug;
+  for (const el of lessonList.children) {
+    el.classList.toggle("active", el.dataset.slug === slug);
+  }
+  editorSlug.textContent = slug + "/lesson.md";
+  buildBtn.disabled = false;
+  editor.disabled = false;
+  pdfLinks.classList.add("hidden");
+  try {
+    const md = await api("GET", `/api/lessons/${slug}/markdown`);
+    editor.value = md;
+    dirty = false;
+    status.textContent = "Loaded";
+    schedulePreview(0);
+  } catch (e) {
+    status.textContent = "Load failed";
+    console.error(e);
+  }
+}
+
+function scheduleSave() {
+  dirty = true;
+  status.textContent = "Editing…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 1500);
+}
+
+async function saveNow() {
+  if (!currentSlug || !dirty) return;
+  clearTimeout(saveTimer);
+  status.textContent = "Saving…";
+  try {
+    await api("PUT", `/api/lessons/${currentSlug}/markdown`, { markdown: editor.value });
+    dirty = false;
+    status.textContent = "Saved " + new Date().toLocaleTimeString();
+  } catch (e) {
+    status.textContent = "Save failed";
+    console.error(e);
+  }
+}
+
+function schedulePreview(delay = 400) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(refreshPreview, delay);
+}
+
+async function refreshPreview() {
+  if (!currentSlug) return;
+  previewStatus.textContent = "Rendering…";
+  try {
+    const r = await fetch("/api/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        markdown: editor.value,
+        variant: currentVariant,
+        slug: currentSlug,
+      }),
+    });
+    const html = await r.text();
+    preview.srcdoc = html;
+    previewStatus.textContent = "✓ " + currentVariant;
+  } catch (e) {
+    previewStatus.textContent = "Preview failed";
+    console.error(e);
+  }
+}
+
+editor.addEventListener("input", () => {
+  scheduleSave();
+  schedulePreview();
+});
+
+document.addEventListener("keydown", e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "s") {
+    e.preventDefault();
+    saveNow();
+  }
+});
+
+tabLeader.onclick = () => { currentVariant = "leader"; tabLeader.classList.add("active"); tabHandout.classList.remove("active"); refreshPreview(); };
+tabHandout.onclick = () => { currentVariant = "handout"; tabHandout.classList.add("active"); tabLeader.classList.remove("active"); refreshPreview(); };
+
+newBtn.onclick = async () => {
+  const slug = prompt("Lesson slug (lowercase, dashes ok):");
+  if (!slug) return;
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9\-_]*$/.test(slug)) {
+    alert("Invalid slug — use letters, numbers, dashes only, starting with a letter or digit.");
+    return;
+  }
+  const title = prompt("Lesson title:", slug.replace(/-/g, " "));
+  if (!title) return;
+  try {
+    await api("POST", "/api/lessons", { slug, title });
+    await loadLessons(slug);
+  } catch (e) {
+    alert("Create failed: " + e.message);
+  }
+};
+
+buildBtn.onclick = async () => {
+  if (!currentSlug) return;
+  if (dirty) await saveNow();
+  buildBtn.disabled = true;
+  pdfLinks.classList.remove("error");
+  pdfLinks.classList.remove("hidden");
+  pdfLinks.innerHTML = "Building…";
+  try {
+    const r = await api("POST", `/api/lessons/${currentSlug}/build`);
+    const links = r.outputs
+      .filter(n => n.endsWith(".pdf"))
+      .map(n => `<a href="/api/lessons/${currentSlug}/files/${n}" target="_blank">${n}</a>`)
+      .join(" ");
+    pdfLinks.innerHTML = "📄 " + (links || "no PDFs produced");
+  } catch (e) {
+    pdfLinks.classList.add("error");
+    let msg = e.message;
+    try {
+      const j = JSON.parse(msg.split(": ").slice(1).join(": "));
+      msg = (j.detail && j.detail.stderr) || msg;
+    } catch (_) {}
+    pdfLinks.innerHTML = "Build failed: <pre style='margin:0;white-space:pre-wrap'>" + msg.replace(/[<>]/g, c => ({"<":"&lt;",">":"&gt;"}[c])) + "</pre>";
+  } finally {
+    buildBtn.disabled = false;
+  }
+};
+
+loadLessons();
+</script>
+</body>
+</html>

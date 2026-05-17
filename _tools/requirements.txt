@@ -1,0 +1,8 @@
+markdown-it-py>=3.0
+python-frontmatter>=1.0
+playwright>=1.40
+
+# Web app
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.0

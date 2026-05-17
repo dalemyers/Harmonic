@@ -1,0 +1,123 @@
+@page { size: A4; margin: 1.6cm; }
+
+body {
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.5;
+  color: #222;
+  margin: 0;
+}
+
+h1 {
+  font-size: 26pt;
+  color: #2a7d2f;
+  border-bottom: 3px solid #4caf50;
+  padding-bottom: 6px;
+  margin-bottom: 12pt;
+}
+
+h2 {
+  font-size: 17pt;
+  color: #2a7d2f;
+  margin-top: 24pt;
+  page-break-after: avoid;
+}
+
+h3 {
+  font-size: 13pt;
+  color: #333;
+  margin-top: 16pt;
+  page-break-after: avoid;
+}
+
+p { margin: 6pt 0; }
+
+img { max-width: 100%; }
+
+img.script {
+  max-width: 75%;
+  display: block;
+  margin: 10pt 0;
+  page-break-inside: avoid;
+}
+
+img.script-small  { max-width: 55%; }
+img.script-single { max-width: 45%; }
+img.hero          { max-width: 70%; margin: 0 auto 16pt; display: block; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+
+ol, ul { padding-left: 22pt; }
+li { margin: 3pt 0; }
+
+hr {
+  border: none;
+  border-top: 2px solid #e0e0e0;
+  margin: 22pt 0;
+}
+
+code {
+  background: #f0f0f0;
+  padding: 1pt 5pt;
+  border-radius: 3px;
+  font-family: "SF Mono", Menlo, monospace;
+  font-size: 90%;
+}
+
+/* GitHub-style alerts emitted by markdown-it-github-alerts.
+   Class names are `markdown-alert markdown-alert-<type>`. */
+.markdown-alert {
+  padding: 8pt 12pt;
+  margin: 10pt 0;
+  border-radius: 3px;
+  border-left: 4px solid #ccc;
+  background: #fafafa;
+  page-break-inside: avoid;
+}
+.markdown-alert p { margin: 0 0 4pt 0; }
+.markdown-alert p:last-child { margin-bottom: 0; }
+.markdown-alert-title {
+  font-weight: bold;
+  margin: 0 0 4pt 0;
+  text-transform: uppercase;
+  font-size: 90%;
+  letter-spacing: 0.5pt;
+}
+.markdown-alert-tip       { background: #fff8e1; border-left-color: #ffb300; }
+.markdown-alert-tip       .markdown-alert-title { color: #b26a00; }
+.markdown-alert-important { background: #ffebee; border-left-color: #e53935; }
+.markdown-alert-important .markdown-alert-title { color: #c62828; }
+.markdown-alert-warning   { background: #ffebee; border-left-color: #e53935; }
+.markdown-alert-warning   .markdown-alert-title { color: #c62828; }
+.markdown-alert-note      { background: #e8f5e9; border-left-color: #43a047; }
+.markdown-alert-note      .markdown-alert-title { color: #2e7d32; }
+.markdown-alert-caution   { background: #fff3e0; border-left-color: #fb8c00; }
+.markdown-alert-caution   .markdown-alert-title { color: #ef6c00; }
+
+/* Plain blockquotes (no [!type] prefix) */
+blockquote:not(.markdown-alert) {
+  background: #f5f5f5;
+  border-left: 4px solid #9e9e9e;
+  padding: 8pt 12pt;
+  margin: 10pt 0;
+  border-radius: 3px;
+  page-break-inside: avoid;
+}
+blockquote:not(.markdown-alert) p { margin: 0; }
+
+/* Test lines — convention: paragraphs starting with **Test:** */
+strong.test, .test {
+  color: #1565c0;
+}
+
+.footer {
+  font-size: 9pt;
+  color: #888;
+  margin-top: 28pt;
+  border-top: 1px solid #ddd;
+  padding-top: 6pt;
+}
+
+.metadata {
+  font-size: 11pt;
+  color: #555;
+  margin-bottom: 14pt;
+}
+.metadata p { margin: 2pt 0; }
